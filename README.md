@@ -21,7 +21,7 @@ REAPER 7.40 已检查动作注册，VEGAS Pro 22 Build 250 已检查编译。其
 
 | 软件 | 其他功能 |
 | --- | --- |
-| REAPER | MIDI 与物件互转、鼓谱分轨、测 BPM、RapGrid、MSST 分离及原片定位 |
+| REAPER | MIDI与物件互转、鼓谱分轨、测 BPM、淡化复制、RapGrid、MSST快捷分离 |
 | VEGAS Pro | 批量修边与效果联动、替换素材、快速嵌套、贝塞尔运动轨迹、Quick Roto |
 
 MIDI 时间轴需要NAudio。MSST和Quick Roto分别使用本机的 MSST 环境和After Effects。详见[依赖与设置](docs/guide.md)。
