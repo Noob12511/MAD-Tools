@@ -1,0 +1,55 @@
+README.md
+docs/guide.md
+REAPER/Scripts/MAD/给选中鼓点装入采样.lua
+REAPER/Scripts/MAD/Detect BPM of selected item.lua
+REAPER/Scripts/MAD/MAD - Check.lua
+REAPER/Scripts/MAD/MIDI/item2midi.lua
+REAPER/Scripts/MAD/MIDI/midi2item.lua
+REAPER/Scripts/MAD/MIDI/midi2item(drum).lua
+REAPER/Scripts/MAD/MSST_Local/link.lua
+REAPER/Scripts/MAD/MSST_Local/models.tsv
+REAPER/Scripts/MAD/MSST_Local/MSST - Check.lua
+REAPER/Scripts/MAD/MSST_Local/MSST.lua
+REAPER/Scripts/MAD/MSST_Local/resources.lua
+REAPER/Scripts/MAD/MSST_Local/restore.lua
+REAPER/Scripts/MAD/MSST_Local/speech_models/speaker_models.py
+REAPER/Scripts/MAD/MSST_Local/worker.py
+REAPER/Scripts/MAD/OTM - Export selected MIDI item.lua
+REAPER/Scripts/MAD/RapGrid/RapGrid_Core.lua
+REAPER/Scripts/MAD/RapGrid/RapGrid_Phonetics.lua
+REAPER/Scripts/MAD/RapGrid/RapGrid_Preview.lua
+REAPER/Scripts/MAD/RapGrid/RapGrid_VAD.py
+REAPER/Scripts/MAD/RapGrid/RapGrid.lua
+REAPER/Source/MSST-Start.cs
+REAPER/Source/msstclock.c
+REAPER/Source/reaper_madfades.c
+ThirdParty.md
+VEGAS/Build.ps1
+VEGAS/Source/MotionPath/Canvas.cs
+VEGAS/Source/MotionPath/Editor.cs
+VEGAS/Source/MotionPath/PathModel.cs
+VEGAS/Source/MotionPath/Preview.cs
+VEGAS/Source/MotionPath/Selection.cs
+VEGAS/Source/MotionPath/SpeedGraph.cs
+VEGAS/Source/MotionPath/VegasBridge.cs
+VEGAS/Source/MultiEdit/Engine.cs
+VEGAS/Source/MultiEdit/Module.cs
+VEGAS/Source/MultiEdit/Values.cs
+VEGAS/Source/OtmHelperTimeline/Drop.cs
+VEGAS/Source/OtmHelperTimeline/Extension.cs
+VEGAS/Source/OtmHelperTimeline/HelperWindow.cs
+VEGAS/Source/OtmHelperTimeline/MidiReference.cs
+VEGAS/Source/OtmHelperTimeline/ReaperAudio.cs
+VEGAS/Source/OtmHelperTimeline/ReaperCopy.cs
+VEGAS/Source/OtmHelperTimeline/ReaperPaste.cs
+VEGAS/Source/OtmHelperTimeline/Timeline.cs
+VEGAS/Source/QuickNest/Command.cs
+VEGAS/Source/QuickNest/Nesting.cs
+VEGAS/Source/QuickNest/Plan.cs
+VEGAS/Source/QuickReplace/Command.cs
+VEGAS/Source/QuickReplace/Panel.cs
+VEGAS/Source/QuickReplace/Replace.cs
+VEGAS/Source/QuickReplace/Selection.cs
+VEGAS/Source/QuickRoto/Brush.jsx
+VEGAS/Source/QuickRoto/Quick Roto.cs
+VEGAS/Source/QuickRoto/QuickRotoCommand.cs

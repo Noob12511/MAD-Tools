@@ -1,0 +1,10 @@
+SCR 4 0 RS8449dc3cfde91a9a57e9703922c48eaed4767dc9 "Custom: Detect BPM of selected item.lua" "MAD/Detect BPM of selected item.lua"
+SCR 4 0 RS483b31da1d4a40c1fc70f2daee4c31a77164180e "Custom: MAD - Check.lua" "MAD/MAD - Check.lua"
+SCR 4 0 RS4483852db7013b420f444734b0043600eecdc57e "Custom: OTM - Export selected MIDI item.lua" "MAD/OTM - Export selected MIDI item.lua"
+SCR 4 0 RS453f4a6e0be566d9f4ea266391dc985251457101 "Custom: 给选中鼓点装入采样.lua" MAD/给选中鼓点装入采样.lua
+SCR 4 0 RS2cf20b864608ebc1e1bc9889b2ff8fc57af6a71b "Custom: RapGrid.lua" MAD/RapGrid/RapGrid.lua
+SCR 4 0 RSaca89eaa897caf8d580b10c1a1f058da83e91228 "Custom: MSST - Check.lua" "MAD/MSST_Local/MSST - Check.lua"
+SCR 4 0 RS280c5a79ba6c0e1c3fe023f0905437d5e21c57ad "Custom: MSST.lua" MAD/MSST_Local/MSST.lua
+SCR 4 0 RSf62cc2fb1a24f72138b3e2997a71d5502a687698 "Custom: item2midi.lua" MAD/MIDI/item2midi.lua
+SCR 4 0 RS00d0fd0feb785fe80684176002e61cc090c7c5ce "Custom: midi2item(drum).lua" MAD/MIDI/midi2item(drum).lua
+SCR 4 0 RS7c4d5f689107b3a7400b1153f22e166c1e97f799 "Custom: midi2item.lua" MAD/MIDI/midi2item.lua

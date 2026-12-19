@@ -1,0 +1,11 @@
+Bandit Split · 对白和歌声	local	-	bandit_split	speech	music_vocals	music_instrumental	sfx
+MossFormer2 · 双人对白	local	-	mossformer2	speaker_a	speaker_b
+model_bandit_plus_dnr_sdr_11.47.chpt	multi_stem_models	configs/multi_stem_models/config_dnr_bandit_bsrnn_multi_mus64.yaml	bandit	speech	music	effects
+aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.ckpt	multi_stem_models	configs/multi_stem_models/aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059.yaml	mdx23c	kick	snare	toms	hh	ride	crash
+model_drumsep.th	multi_stem_models	configs/multi_stem_models/config_drumsep.yaml	htdemucs	kick	snare	cymbals	toms
+model_mdx23c_ep_168_sdr_7.0207.ckpt	multi_stem_models	configs/multi_stem_models/config_musdb18_mdx23c.yaml	mdx23c	vocals	bass	drums	other
+scnet_checkpoint_musdb18.ckpt	multi_stem_models	configs/multi_stem_models/config_musdb18_scnet.yaml	scnet	drums	bass	other	vocals
+HTDemucs4.th	multi_stem_models	configs/multi_stem_models/config_musdb18_htdemucs.yaml	htdemucs	drums	bass	other	vocals
+HTDemucs4_6stems.th	multi_stem_models	configs/multi_stem_models/config_htdemucs_6stems.yaml	htdemucs	drums	bass	other	vocals	guitar	piano
+bs_roformer_4stems_ft.ckpt	multi_stem_models	configs/multi_stem_models/config_bs_roformer_4stems_ft.yaml	bs_roformer	drums	bass	other	vocals
+model_bs_roformer_ep_368_sdr_12.9628.ckpt	vocal_models	configs/vocal_models/model_bs_roformer_ep_368_sdr_12.9628.yaml	bs_roformer	vocals	instrumental
