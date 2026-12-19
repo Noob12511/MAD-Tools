@@ -1,15 +1,15 @@
 # MAD Tools
 
-做音 MAD 时用的一组 REAPER 脚本和 VEGAS Pro 扩展。可以在 REAPER 里切好台词，再把对应的原片画面贴到 VEGAS 时间线上。
+做音MAD时用的一组REAPER脚本和VEGAS Pro扩展。可以辅助REAPER里的音频切分与对应的原片画面在VEGAS时间线轴里的对轨
 
 ## 下载与安装
 
-在 **Releases → Assets** 下载 Windows x64 版。当前版本为 `v0.2.0-beta.1`。
+在 **Releases → Assets** 下载 Windows x64 版。当前版本为 `v0.2.0-beta.1`
 
 - **EXE**　保存工程，退出要安装的软件，运行安装器。可以只装 REAPER 或 VEGAS。
 - **ZIP**　包含同一个安装器和可单独复制的插件。手动安装、快捷键和依赖见[使用说明](docs/guide.md)。
 
-REAPER 7.40 已检查动作注册，VEGAS Pro 22 Build 250 已检查编译。其他版本尚未逐一测试。安装器未签名。
+REAPER 7.40 已检查动作注册，VEGAS Pro 22 Build 250 已检查编译。其他版本尚未逐一测试。
 
 ## 从 REAPER 到 VEGAS
 
@@ -24,7 +24,7 @@ REAPER 7.40 已检查动作注册，VEGAS Pro 22 Build 250 已检查编译。其
 | REAPER | MIDI 与物件互转、鼓谱分轨、测 BPM、批量淡化、RapGrid、MSST 分离及原片定位 |
 | VEGAS Pro | 批量修边与效果联动、替换素材、快速嵌套、贝塞尔运动轨迹、Quick Roto |
 
-MIDI 时间轴需要 NAudio。MSST 和 Quick Roto 分别使用本机的 MSST 环境和 After Effects。详见[依赖与设置](docs/guide.md)。
+MIDI 时间轴需要NAudio。MSST和Quick Roto分别使用本机的 MSST 环境和After Effects。详见[依赖与设置](docs/guide.md)。
 
 ## 致谢
 
