@@ -26,7 +26,7 @@ REAPER 7.40 已检查动作注册，VEGAS Pro 22 Build 250 已检查编译。其
 
 MIDI 时间轴需要NAudio。MSST和Quick Roto分别使用本机的 MSST 环境和After Effects。详见[依赖与设置](docs/guide.md)。
 
-## 快捷键
+## 快捷键更改
 
 REAPER 打开「动作 → 显示动作列表」，选中脚本后点「添加」。VEGAS Pro 打开「选项 → 自定义键盘」，搜索扩展命令并分配按键
 
