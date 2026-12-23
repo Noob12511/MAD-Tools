@@ -82,14 +82,14 @@ namespace OtmTimeline {
                 entered = false;
                 if (converted == null) return native.Drop(data,keys,xy,ref effect);
                 var project = host.Project;
-                var before = Timeline.Events(project).Where(Timeline.IsReference).Select(e=>e.EventID).ToArray();
+                var before = Timeline.Events(project).Where(Timeline.IsReference).ToArray();
                 int trackCount = project.Tracks.Count;
                 int result = 0, action = 1;
                 Timeline.Edit(project,"OTM · MIDI 参考块",delegate {
                     result = native.Drop(converted,keys,xy,ref action);
                     var added = Timeline.Events(project).Where(e=>Timeline.IsReference(e) &&
                         string.Equals(e.ActiveTake.MediaPath,score.PathName,StringComparison.OrdinalIgnoreCase) &&
-                        !before.Contains(e.EventID)).ToList();
+                        !before.Contains(e)).ToList();
                     if (added.Count == 0)
                         throw new InvalidOperationException("请将 MIDI 拖至时间轴空白处，或拖入面板。");
                     foreach (var clip in added) {

@@ -36,9 +36,6 @@ namespace MadEdit {
                 f.ScaleBy(new VideoMotionVertex(-1,1));
         });
     }
-    public static Dictionary<long,State> Capture(IEnumerable<TrackEvent> events){
-        return events.ToDictionary(e=>e.EventID,e=>new State(e));
-    }
     static Timecode At(Project p,long n){return ProjectTimecode.FromNanos(p,n);}
     static void Size(Project p,State before,State now,long start,long len,bool stretch,long slip){
         var e=now.E;
@@ -85,7 +82,7 @@ namespace MadEdit {
                     var video=peer.E as VideoEvent;
                     if(video!=null)video.Effects.Add(effect);
                     else ((AudioEvent)peer.E).Effects.Add(effect);
-                    var fresh=new State(peer.E);
+                    var fresh=new State(peer.E,peer.Id);
                     if(fresh.Chain.Count==0)return;
                     string prefix=fresh.Chain.Last();
                     bool update=false;

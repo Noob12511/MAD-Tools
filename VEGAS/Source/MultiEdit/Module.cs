@@ -20,6 +20,12 @@ namespace MadEdit {
     bool paused,dirty=true,busy,down,alt,pinned,structural;
     long next,refresh,undoGuard,collapse,activeUntil;
     Dictionary<long,State> basis;
+    // TrackEvent equality handles wrappers returned by successive timeline enumerations.
+    // Local IDs last only for this selection. Never use positions or hash codes as IDs.
+    readonly Dictionary<TrackEvent,long> ids=new Dictionary<TrackEvent,long>();
+    Dictionary<long,State> Capture(IEnumerable<TrackEvent> items){
+        return items.Select(e=>new State(e,ids[e])).ToDictionary(s=>s.Id);
+    }
     readonly Queue<string> history=new Queue<string>();
     static long Now {get{return System.Diagnostics.Stopwatch.GetTimestamp()*1000/System.Diagnostics.Stopwatch.Frequency;}}
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int n);
@@ -51,7 +57,7 @@ namespace MadEdit {
     }
     public ICollection GetCustomCommands(){return cmds;}
     void Reset(){
-        basis=null;wasEditing=false;pinned=false;collapse=0;history.Clear();alt=false;down=false;
+        ids.Clear();basis=null;wasEditing=false;pinned=false;collapse=0;history.Clear();alt=false;down=false;
         if(cmds[2]!=null)cmds[2].Checked=false;
     }
     void Invoke(int i){
@@ -69,7 +75,7 @@ namespace MadEdit {
                     if(paused)throw new Exception("多选联动已暂停，请按 Ctrl+Alt+Shift+L 开启。");
                     var current=Engine.Selection(project);
                     if(current.Length<2)throw new Exception("请先多选需要一起编辑的事件。");
-                    basis=Engine.Capture(current);pinned=true;cmds[2].Checked=true;
+                    Snap(current);pinned=true;cmds[2].Checked=true;
                 }
             }else{
                 Reset();
@@ -82,7 +88,9 @@ namespace MadEdit {
         finally{busy=false;}
     }
     void Snap(TrackEvent[] selection){
-        basis=selection.Length>1?Engine.Capture(selection):null;
+        ids.Clear();history.Clear();
+        if(selection.Length>1)foreach(var e in selection)ids.Add(e,ids.Count+1L);
+        basis=selection.Length>1?Capture(selection):null;
     }
     void Tick(object s,EventArgs e){
         if(busy)return;
@@ -115,15 +123,15 @@ namespace MadEdit {
             if(inst){Reset();}
             var sel=Engine.Selection(p);
             if(basis==null){Snap(sel);return;}
-            if(basis.Values.Any(x=>!x.E.IsValid() || x.E.Locked || x.E.ActiveTake==null || x.E.EventID!=x.Id)){
+            if(basis.Values.Any(x=>!x.E.IsValid() || x.E.Locked || x.E.ActiveTake==null || !ids.ContainsKey(x.E) || ids[x.E]!=x.Id)){
                 Reset();Snap(sel);return;
             }
-            bool subset=sel.All(x=>basis.ContainsKey(x.EventID));
+            bool subset=sel.All(x=>ids.ContainsKey(x));
             bool same=subset && sel.Length==basis.Count;
             // VEGAS may reduce the selection to the dragged A/V group on mouse-up.
             // A slip also needs the original selection, including linked audio.
-            bool trimmed=subset && sel.Any(x=>Math.Abs(x.Length.Nanos-basis[x.EventID].Len)>=1000 ||
-                (usingAlt && Math.Abs(x.ActiveTake.Offset.Nanos-basis[x.EventID].Off)>=1000));
+            bool trimmed=subset && sel.Any(x=>Math.Abs(x.Length.Nanos-basis[ids[x]].Len)>=1000 ||
+                (usingAlt && Math.Abs(x.ActiveTake.Offset.Nanos-basis[ids[x]].Off)>=1000));
             bool editor=!same && subset && (editing || closing);
             if(editor && sel.Length==0){collapse=now;refresh=now+165;}
             if(!same && (!subset || (sel.Length==0 && !editor) || (sel.Length>1 && !pinned && !trimmed && !editor))){
@@ -135,7 +143,7 @@ namespace MadEdit {
                 if(editor)refresh=now+165;
                 if(!editor && now-collapse>650 && !trimmed){Reset();Snap(sel);return;}
             }else collapse=0;
-            var current=Engine.Capture(same?sel:basis.Values.Select(x=>x.E).ToArray());
+            var current=Capture(same?sel:basis.Values.Select(x=>x.E).ToArray());
             var pre=Engine.PositionKey(basis);var post=Engine.PositionKey(current);
             bool replay=pre!=post && history.Contains(pre+"->"+post);
             // A two-event FX sync also creates a native undo record. Replaying
@@ -152,7 +160,7 @@ namespace MadEdit {
             }
             int count=now<undoGuard ? 0 : Engine.Sync(p,basis,current,usingAlt,!replay,!same && !pinned && (!editor || trimmed));
             if(count>0){
-                var done=Engine.Capture(current.Values.Select(x=>x.E));
+                var done=Capture(current.Values.Select(x=>x.E));
                 if(pre!=post){
                     history.Enqueue(Engine.PositionKey(done)+"->"+post);
                     history.Enqueue(post+"->"+pre);

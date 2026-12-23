@@ -32,8 +32,8 @@ namespace QuickReplace {
         }
         public readonly Project Project;
         internal readonly TrackEvent[] Items;
-        readonly long[] ids,starts,lengths;
-        readonly HashSet<long> targetIDs;
+        readonly long[] starts,lengths;
+        readonly HashSet<TrackEvent> targets;
         public readonly int Videos,Audios;
         public static IEnumerable<TrackEvent> Selected(Project p){
             return p.Tracks.Cast<Track>().SelectMany(t=>t.Events.Cast<TrackEvent>()).Where(e=>e.Selected);
@@ -43,8 +43,8 @@ namespace QuickReplace {
             if(Items.Length==0)throw new Exception("先在时间轴上选中要换掉的事件，可跨轨多选。");
             if(Items.Any(e=>e.Locked||MadIsAdjustment(e)||e.ActiveTake==null))
                 throw new Exception("目标中有锁定、调整或空白事件，请解锁或取消选择这些事件。");
-            ids=Items.Select(e=>e.EventID).ToArray();
-            targetIDs=new HashSet<long>(ids);
+            targets=new HashSet<TrackEvent>(Items);
+            if(targets.Count!=Items.Length)throw new Exception("无法区分目标事件，请重新选择。");
             starts=Items.Select(e=>e.Start.Nanos).ToArray();
             lengths=Items.Select(e=>e.Length.Nanos).ToArray();
             Videos=Items.Count(e=>e.IsVideo());Audios=Items.Length-Videos;
@@ -53,11 +53,11 @@ namespace QuickReplace {
             if(!Object.ReferenceEquals(p,Project))throw new Exception("当前工程已切换，请重新选取目标。");
             for(int i=0;i<Items.Length;i++){
                 var e=Items[i];
-                if(!e.IsValid()||e.EventID!=ids[i]||e.Start.Nanos!=starts[i]||e.Length.Nanos!=lengths[i]||
+                if(!e.IsValid()||!targets.Contains(e)||e.Start.Nanos!=starts[i]||e.Length.Nanos!=lengths[i]||
                     e.Locked||e.ActiveTake==null)throw new Exception("目标事件已更改，请重新选取目标。");
             }
         }
-        public bool IsTarget(TrackEvent e){return targetIDs.Contains(e.EventID);}
+        public bool IsTarget(TrackEvent e){return targets.Contains(e);}
         public TrackEvent[] Sources(){
             var candidates=Selected(Project).Where(e=>!IsTarget(e)&&e.ActiveTake!=null&&!MadIsAdjustment(e)).ToArray();
             TrackEvent[] v=candidates.Where(e=>e.IsVideo()).ToArray(),a=candidates.Where(e=>e.IsAudio()).ToArray();

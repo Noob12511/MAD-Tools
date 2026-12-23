@@ -30,6 +30,7 @@ def build(d, args):
     run([CSC,'/nologo','/target:winexe','/codepage:65001','/optimize+',
          '/out:'+str(d/START),ROOT/'REAPER/Source/MSST-Start.cs'],check=True)
     vp = d/'VEGAS'
+    shutil.copytree(ROOT/'VEGAS/NAudio',vp/'NAudio')
     shutil.copytree(ROOT/'VEGAS/Source',vp/'Source')
     shutil.copyfile(ROOT/'VEGAS/Build.ps1',vp/'Build.ps1')
     run([shutil.which('pwsh') or 'powershell.exe','-NoProfile','-File',vp/'Build.ps1','-VegasDir',args.vegas],check=True)
@@ -56,6 +57,11 @@ def main():
         paths=(ROOT/'Installer/files.txt').read_text('utf-8-sig').splitlines()
         files={name:(ROOT/name).read_bytes() for name in paths if name}
         files.update({name:(built/name).read_bytes() for name in BINS})
+        media=tmp/'MAD-Media.exe'
+        run([CSC,'/nologo','/target:winexe','/platform:x64','/codepage:65001','/optimize+',
+             '/r:System.IO.Compression.dll','/out:'+str(media),ROOT/'Installer/MediaTools.cs'],check=True)
+        for path in ('VEGAS/Tools/','REAPER/Scripts/MAD/MSST_Local/'):
+            files[path+media.name]=media.read_bytes()
         actions=(ROOT/'Installer/actions.txt').read_bytes()
         for line in actions.decode('utf-8-sig').splitlines():
             if 'REAPER/Scripts/'+line[line.index('MAD/'):].rstrip('"') not in files:
@@ -78,8 +84,19 @@ def main():
             if z.testzip() or z.read('MAD-Release/'+exe.name)!=exe.read_bytes():
                 raise ValueError('Archive validation failed')
         args.out.mkdir(exist_ok=True,parents=True)
+        # A small, independently installable build for testing older VEGAS hosts.
+        motion=tmp/('MotionPath-Setup-'+version+'.exe')
+        track=tmp/'motion.zip'
+        with ZipFile(track,'w',ZIP_DEFLATED,compresslevel=9) as z:
+            for name,data in files.items():
+                if name.startswith('VEGAS/Source/MotionPath/') or name=='VEGAS/Tools/MAD-Media.exe':
+                    z.writestr(name,data)
+        run([CSC,'/nologo','/target:winexe','/platform:x64','/codepage:65001','/optimize+',
+             '/r:System.IO.Compression.dll','/resource:'+str(track)+',payload.zip',
+             '/main:MadSetup.MotionWindow','/out:'+str(motion),ROOT/'Installer/Setup.cs',
+             ROOT/'Installer/MotionSetup.cs'],check=True)
         checks=[]
-        for f in (bundle,exe):
+        for f in (bundle,exe,motion):
             shutil.copyfile(f,args.out/f.name)
             checks.append(sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n')
         (args.out/'SHA256SUMS.txt').write_text(''.join(checks),encoding='ascii')

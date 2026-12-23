@@ -70,17 +70,18 @@ namespace MadSetup {
     internal byte[] Build(int i,string api,string docs){
         var opt=new CompilerParameters(new[]{"System.dll","System.Core.dll","System.Drawing.dll","System.Windows.Forms.dll",api});
         string folder="VEGAS/Source/"+mods[i]+"/";
-        if(i==5){
-            string[] roots={Environment.GetEnvironmentVariable("MAD_NAUDIO"),Path.Combine(Path.GetDirectoryName(api),"Script Menu","DLL"),Path.Combine(docs,"Vegas Script Menu","DLL"),Path.Combine(docs,"OtmHelper","DLL"),Path.Combine(docs,"Vegas Application Extensions")};
-            string d=roots.FirstOrDefault(x=>!String.IsNullOrEmpty(x)&&File.Exists(Path.Combine(x,"NAudio.Midi.dll"))&&File.Exists(Path.Combine(x,"NAudio.Core.dll")));
-            if(d==null)throw new IOException("需要 NAudio.Core.dll 和 NAudio.Midi.dll。");
-            foreach(var n in new[]{"NAudio.Midi.dll","NAudio.Core.dll"})opt.ReferencedAssemblies.Add(Path.Combine(d,n));
-            string ns=Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(),"netstandard.dll");
-            if(File.Exists(ns))opt.ReferencedAssemblies.Add(ns);
-        }
         var files=payload.Keys.Where(x=>x.StartsWith(folder)&&x.EndsWith(".cs")&&!x.EndsWith("/Quick Roto.cs")).Select(x=>Read(x)).ToArray();
         string tmp=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"MAD-"+Guid.NewGuid().ToString("N"))).FullName;
         try {
+            if(i==5){
+                foreach(var name in new[]{"NAudio.Core.dll","NAudio.Midi.dll"}){
+                    string path=Path.Combine(tmp,name);
+                    File.WriteAllBytes(path,payload["VEGAS/NAudio/"+name]);
+                    opt.ReferencedAssemblies.Add(path);
+                }
+                string ns=Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(),"netstandard.dll");
+                if(File.Exists(ns))opt.ReferencedAssemblies.Add(ns);
+            }
             using(var provider=new CSharpCodeProvider()){
                 if(i==4){
                     opt.OutputAssembly=Path.Combine(tmp,"script.dll");
@@ -96,11 +97,27 @@ namespace MadSetup {
         }
     }
     static void Check(CompilerResults result){
-        foreach(CompilerError err in result.Errors)if(!err.IsWarning)throw new Exception(err.ErrorNumber+" "+err.ErrorText);
+        var errors=result.Errors.Cast<CompilerError>().Where(e=>!e.IsWarning)
+            .Select(e=>e.ErrorNumber+" "+e.ErrorText).Distinct().ToArray();
+        if(errors.Length>0)throw new Exception(String.Join("\n",errors.Take(3)));
+    }
+    internal void MotionOnly(string dir,string docs){
+        string api=Path.Combine(dir,"ScriptPortal.Vegas.dll");
+        Version version=AssemblyName.GetAssemblyName(api).Version;
+        int i=Array.IndexOf(mods,"MotionPath");
+        byte[] data;
+        try{data=Build(i,api,docs);}
+        catch(Exception ex){throw new Exception("VEGAS API "+version+" · Motion Path 编译失败。\n"+ex.Message);}
+        Place(docs,"Vegas Application Extensions/"+dlls[i]+".dll",data);
+        Place(docs,"OtmHelper/Tools/MAD-Media.exe",payload["VEGAS/Tools/MAD-Media.exe"]);
+        report.Add("VEGAS API "+version+" · Motion Path 编译通过。");
     }
     internal void Vegas(string dir,string docs){
         string api=Path.Combine(dir,"ScriptPortal.Vegas.dll");
         Version v=AssemblyName.GetAssemblyName(api).Version;
+        Place(docs,"OtmHelper/Tools/MAD-Media.exe",payload["VEGAS/Tools/MAD-Media.exe"]);
+        foreach(var name in new[]{"NAudio.Core.dll","NAudio.Midi.dll","LICENSE.txt"})
+            Place(docs,"OtmHelper/NAudio-2.4.0/"+name,payload["VEGAS/NAudio/"+name]);
         int n=0;
         for(int i=0;i<mods.Length;i++){
             string file=dlls[i]+".dll";
@@ -115,6 +132,7 @@ namespace MadSetup {
             n++;
         }
         report.Add("VEGAS API "+v+" · 可安装 "+n+" / 6 个模块。");
+        if(n<6)report.Add("编译失败的模块已跳过。请保留此窗口截图，下载 FFmpeg 无法修复编译错误。");
     }
 
     internal static void Write(string path,byte[] data){
@@ -183,7 +201,7 @@ namespace MadSetup {
         AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new Size(640,466);MaximizeBox=false;FormBorderStyle=FormBorderStyle.FixedDialog;
         StartPosition=FormStartPosition.CenterScreen;BackColor=Color.White;
-        var head=Add(new Label(),"安装音 MAD 工具箱",24,17,580,36);
+        var head=Add(new Label(),"安装音 MAD 工具箱   ·   beta.4",24,17,580,36);
         head.Font=new Font(Font.FontFamily,16,FontStyle.Bold);
         Add(new Label(),"先保存工程并退出所选软件。仅安装到当前用户，不下载模型或其他软件。",26,59,602,26);
         re=Add(new CheckBox(),"REAPER   ·   选择资源目录，便携版请手动选择",26,92,565,27);
@@ -202,7 +220,7 @@ namespace MadSetup {
         ButtonAt("浏览…",525,237,86,()=>{var d=Choose(version.Text,"选择含有 ScriptPortal.Vegas.dll 的目录");
             if(d.Length>0){if(!version.Items.Contains(d))version.Items.Add(d);version.SelectedItem=d;ve.Checked=true;}});
         Add(new Label(),"22 Build 250 使用预编译版。其他版本按本机接口构建，不兼容的模块会跳过。",47,277,575,44);
-        status=Add(new Label(),"安装前会备份同名文件。MSST、AE、NAudio 等需另行安装。\n跨软件粘贴参考 zzzzzz9125 的 UltraPaste!（超级粘贴）。\nMIDI 转换脚本由 ePi 编写，まいまい 介绍并再发布。",26,321,595,81);
+        status=Add(new Label(),"安装前会备份同名文件。已含 NAudio，MSST、AE 和 FFmpeg 按需配置。\n跨软件粘贴参考 zzzzzz9125 的 UltraPaste!（超级粘贴）。\nMIDI 转换脚本由 ePi 编写，まいまい 介绍并再发布。",26,321,595,81);
         ButtonAt("使用说明",25,410,110,HelpFile);
         ButtonAt("仅解压…",146,410,108,Extract);
         start=ButtonAt("一键安装",469,410,142,RunInstall);

@@ -117,7 +117,15 @@ namespace MotionPath {
             for(int i=0;i<=last;i++){
                 if(i==1&&first>1)i=first;
                 V v=m.At(i);
-                loc.SetValueAtTime(ProjectTimecode.FromFrames(p,i),new OFXDouble2D{X=v.X,Y=1-v.Y},OFXInterpolationType.Linear);
+                // VP19 exposes only the time/value overload. Sample the speed curve before writing.
+                loc.SetValueAtTime(ProjectTimecode.FromFrames(p,i),new OFXDouble2D{X=v.X,Y=1-v.Y});
+            }
+            // A write may rebuild the key collection. Set interpolation after the last write.
+            var written=loc.Keyframes;
+            if(written.Count==0)throw new Exception("画中画没有生成位置关键帧，已取消本次写入。");
+            for(int i=0;i<written.Count;i++){
+                var key=written[i];
+                if(key.Interpolation!=OFXInterpolationType.Linear)key.Interpolation=OFXInterpolationType.Linear;
             }
             o.AllParametersChanged();
             m.EffectIndex=fx.Index;m.Signature=Signature(fx);

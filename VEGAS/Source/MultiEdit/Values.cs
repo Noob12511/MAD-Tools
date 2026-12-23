@@ -173,8 +173,8 @@ namespace MadEdit {
     public readonly Dictionary<string,PlugInNode> Nodes=new Dictionary<string,PlugInNode>();
     public readonly Dictionary<string,Slot> Slots=new Dictionary<string,Slot>();
     void Add(string id,object val,Action<object> put) {Slots[id]=new Slot{Key=Convert.ToString(val,CultureInfo.InvariantCulture),Value=val,Put=put};}
-    public State(TrackEvent e) {
-        Id=e.EventID;E=e;Start=e.Start.Nanos;Len=e.Length.Nanos;Rate=e.PlaybackRate;Selected=e.Selected;
+    public State(TrackEvent e,long id) {
+        Id=id;E=e;Start=e.Start.Nanos;Len=e.Length.Nanos;Rate=e.PlaybackRate;Selected=e.Selected;
         var take=e.ActiveTake;
         if(take!=null){TakeIndex=take.Index;Off=take.Offset.Nanos;Path=take.MediaPath;}
         var v=e as VideoEvent;var a=e as AudioEvent;
