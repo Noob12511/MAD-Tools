@@ -7,19 +7,25 @@ using System.Globalization;
 namespace MotionPath {
     // At most one outstanding decode. The editor clock never waits for a frame.
     sealed class Preview : IDisposable {
-        static string GetFFmpeg(){
-            var pf=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-            var saved=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MADTools","QuickRoto","ffmpeg.exe.txt");
-            string choice=null;
-            try{if(File.Exists(saved))choice=File.ReadAllText(saved).Trim();}catch{}
-            foreach(var file in new[]{Environment.GetEnvironmentVariable("MAD_FFMPEG"),choice,Path.Combine(pf,"FFmpeg","ffmpeg.exe"),Path.Combine(pf,"FFmpeg","bin","ffmpeg.exe")})
-                if(File.Exists(file))return file;
-            foreach(string part in (Environment.GetEnvironmentVariable("PATH")??"").Split(';')){
-                string partDir=part.Trim().Trim('"');
-                if(partDir.Length<3 || partDir[1]!=':')continue;
-                try { string file=Path.Combine(partDir,"ffmpeg.exe"); if(File.Exists(file))return file; }catch(ArgumentException){}
-            }
-            return null;
+        internal static string GetFFmpeg(){
+            string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MADTools");
+            string record=Path.Combine(dir,"ffmpeg-path.txt");
+            string tool=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"OtmHelper","Tools","MAD-Media.exe");
+            try{
+                string choice=Environment.GetEnvironmentVariable("MAD_FFMPEG");
+                if(File.Exists(choice) && String.Equals(Path.GetFileName(choice),"ffmpeg.exe",StringComparison.OrdinalIgnoreCase))return choice;
+                if(File.Exists(record)){
+                    string path=File.ReadAllText(record).Trim();
+                    if(File.Exists(path) && String.Equals(Path.GetFileName(path),"ffmpeg.exe",StringComparison.OrdinalIgnoreCase))return path;
+                }
+                if(!File.Exists(tool))throw new FileNotFoundException("请重新安装 VEGAS 组件，缺少 "+tool);
+                using(var p=Process.Start(new ProcessStartInfo(tool,"--single"){UseShellExecute=false})){
+                    p.WaitForExit();
+                    if(p.ExitCode!=0)return null;
+                }
+                string found=File.ReadAllText(record).Trim();
+                return File.Exists(found) && String.Equals(Path.GetFileName(found),"ffmpeg.exe",StringComparison.OrdinalIgnoreCase)?found:null;
+            }catch(Exception ex){System.Windows.Forms.MessageBox.Show(ex.Message,"MAD Tools · FFmpeg");return null;}
         }
         string path;
         readonly string exe;
@@ -32,11 +38,8 @@ namespace MotionPath {
         public bool Fallback;
         public Preview(string file,double start,double speed,double cycle,double frameRate,Action changed){
             path=file;offset=start;rate=speed;loop=cycle;fps=frameRate;update=changed;
-            Fallback=!File.Exists(file);exe=GetFFmpeg();
-            if(!Fallback && exe==null){
-                Fallback=true;
-                System.Windows.Forms.MessageBox.Show("没有找到 ffmpeg.exe，改用占位画面。可将可执行文件完整路径写入 MAD_FFMPEG 后重启 VEGAS，轨迹编辑仍可用。","Motion Path");
-            }
+            exe=File.Exists(file)?GetFFmpeg():null;
+            Fallback=exe==null;
             if(!Fallback)still=System.Text.RegularExpressions.Regex.IsMatch(file,@"(?i)\.(png|jpg|jpeg|tiff?|bmp|webp|tga)$");
         }
         public async void Seek(int f){

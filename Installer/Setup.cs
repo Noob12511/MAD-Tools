@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Text;
 using System.IO;
 using System.IO.Compression;
@@ -74,6 +74,7 @@ namespace MadSetup {
         string tmp=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"MAD-"+Guid.NewGuid().ToString("N"))).FullName;
         try {
             if(i==5){
+                opt.ReferencedAssemblies.Add("System.Web.Extensions.dll");opt.ReferencedAssemblies.Add("System.IO.Compression.dll");
                 foreach(var name in new[]{"NAudio.Core.dll","NAudio.Midi.dll"}){
                     string path=Path.Combine(tmp,name);
                     File.WriteAllBytes(path,payload["VEGAS/NAudio/"+name]);
@@ -113,6 +114,10 @@ namespace MadSetup {
         report.Add("VEGAS API "+version+" · Motion Path 编译通过。");
     }
     internal void Vegas(string dir,string docs){
+        Place(docs,"OtmHelper/ThirdParty.md",payload["ThirdParty.md"]);
+        foreach(var pair in payload)
+            if(pair.Key.StartsWith("docs/season-licenses/",StringComparison.Ordinal))
+                Place(docs,"OtmHelper/"+pair.Key,pair.Value);
         string api=Path.Combine(dir,"ScriptPortal.Vegas.dll");
         Version v=AssemblyName.GetAssemblyName(api).Version;
         Place(docs,"OtmHelper/Tools/MAD-Media.exe",payload["VEGAS/Tools/MAD-Media.exe"]);
@@ -132,7 +137,7 @@ namespace MadSetup {
             n++;
         }
         report.Add("VEGAS API "+v+" · 可安装 "+n+" / 6 个模块。");
-        if(n<6)report.Add("编译失败的模块已跳过。请保留此窗口截图，下载 FFmpeg 无法修复编译错误。");
+        if(n<6)report.Add("其余模块已跳过，已安装的功能可正常使用。");
     }
 
     internal static void Write(string path,byte[] data){
@@ -201,9 +206,9 @@ namespace MadSetup {
         AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new Size(640,466);MaximizeBox=false;FormBorderStyle=FormBorderStyle.FixedDialog;
         StartPosition=FormStartPosition.CenterScreen;BackColor=Color.White;
-        var head=Add(new Label(),"安装音 MAD 工具箱   ·   beta.4",24,17,580,36);
+        var head=Add(new Label(),"安装音 MAD 工具箱   ·   beta.9",24,17,580,36);
         head.Font=new Font(Font.FontFamily,16,FontStyle.Bold);
-        Add(new Label(),"先保存工程并退出所选软件。仅安装到当前用户，不下载模型或其他软件。",26,59,602,26);
+        Add(new Label(),"请先退出所选软件。下一步可选择下载组件或连接本机已有的程序。",26,59,602,26);
         re=Add(new CheckBox(),"REAPER   ·   选择资源目录，便携版请手动选择",26,92,565,27);
         root=Add(new TextBox(),Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"REAPER"),47,128,468,28);
         re.Checked=File.Exists(Path.Combine(root.Text,"reaper.ini"));
@@ -220,10 +225,10 @@ namespace MadSetup {
         ButtonAt("浏览…",525,237,86,()=>{var d=Choose(version.Text,"选择含有 ScriptPortal.Vegas.dll 的目录");
             if(d.Length>0){if(!version.Items.Contains(d))version.Items.Add(d);version.SelectedItem=d;ve.Checked=true;}});
         Add(new Label(),"22 Build 250 使用预编译版。其他版本按本机接口构建，不兼容的模块会跳过。",47,277,575,44);
-        status=Add(new Label(),"安装前会备份同名文件。已含 NAudio，MSST、AE 和 FFmpeg 按需配置。\n跨软件粘贴参考 zzzzzz9125 的 UltraPaste!（超级粘贴）。\nMIDI 转换脚本由 ePi 编写，まいまい 介绍并再发布。",26,321,595,81);
+        status=Add(new Label(),"安装前会备份同名文件。可选组件可稍后补装。\n跨软件粘贴参考 zzzzzz9125 的 UltraPaste!（超级粘贴）。\nMIDI 转换脚本由 ePi 编写，まいまい 介绍并再发布。",26,321,595,81);
         ButtonAt("使用说明",25,410,110,HelpFile);
         ButtonAt("仅解压…",146,410,108,Extract);
-        start=ButtonAt("一键安装",469,410,142,RunInstall);
+        start=ButtonAt("下一步",469,410,142,RunInstall);
         start.BackColor=Color.FromArgb(20,96,151);start.ForeColor=Color.White;start.FlatStyle=FlatStyle.Flat;
     }
     void HelpFile(){
@@ -251,14 +256,23 @@ namespace MadSetup {
             if(re.Checked&&Process.GetProcessesByName("reaper").Length>0)throw new Exception("请保存工程并退出 REAPER 后重试。");
             if(ve.Checked&&Process.GetProcesses().Any(p=>System.Text.RegularExpressions.Regex.IsMatch(p.ProcessName,@"^vegas(?:\d+)?(?:\.\d+)?$",System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
                 throw new Exception("请保存工程并退出 VEGAS 后重试。");
-            UseWaitCursor=true;start.Enabled=false;start.Text="正在安装…";Refresh();
+            UseWaitCursor=true;start.Enabled=false;start.Text="正在检查…";Refresh();
             var kit=new Install();
+            var detected=Resources.Detect(kit,local,root.Text,re.Checked,ve.Checked);
+            UseWaitCursor=false;
+            using(var page=new Choices(kit,detected)){
+            var answer=page.ShowDialog(this);
+            if(answer!=DialogResult.OK&&answer!=DialogResult.Ignore)return;
+            UseWaitCursor=true;start.Text="正在安装…";Refresh();
             if(re.Checked)kit.Reaper(root.Text,register.Checked);
             if(ve.Checked)kit.Vegas(version.Text,docs);
             kit.Commit(Path.Combine(local,"Backups"));
+            UseWaitCursor=false;
+            if(answer==DialogResult.OK)Fetch.Apply(this,page);
+            }
             MessageBox.Show(this,String.Join("\n",kit.report)+"\n\n重新启动所选软件。快捷键与资源配置请查看使用说明。","安装结果",MessageBoxButtons.OK,MessageBoxIcon.Information);
         }catch(Exception ex){MessageBox.Show(this,ex.Message,"未完成安装",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
-        finally{UseWaitCursor=false;start.Enabled=true;start.Text="一键安装";}
+        finally{UseWaitCursor=false;start.Enabled=true;start.Text="下一步";}
     }
     [STAThread] public static void Main(){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);

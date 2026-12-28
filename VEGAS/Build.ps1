@@ -1,4 +1,4 @@
-param([string]$VegasDir,[string]$NAudioDir)
+﻿param([string]$VegasDir,[string]$NAudioDir)
 $ErrorActionPreference='Stop'
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if(!(Test-Path -LiteralPath $compiler)){throw "Missing .NET Framework 4 x64 compiler"}
@@ -9,6 +9,7 @@ if(!$VegasDir){
 }
 $api=(Get-Item -LiteralPath (Join-Path $VegasDir 'ScriptPortal.Vegas.dll')).FullName
 $version=[Reflection.AssemblyName]::GetAssemblyName($api).Version
+if(!$NAudioDir -and (Test-Path "$PSScriptRoot\NAudio\NAudio.Core.dll")){$NAudioDir=Join-Path $PSScriptRoot 'NAudio'}
 if(!$NAudioDir){
  $docs=[Environment]::GetFolderPath('MyDocuments')
  $NAudioDir=Join-Path $VegasDir 'Script Menu\DLL'
@@ -28,6 +29,8 @@ foreach($mod in $modules.Keys){
  if(!$files.Count){throw "Missing source $mod"}
  $refs=@('/nologo','/optimize+','/target:library','/codepage:65001',"/r:$api")
  if($mod -eq 'OtmHelperTimeline'){
+    $refs+='/r:System.Web.Extensions.dll'
+    $refs+='/r:System.IO.Compression.dll'
     $ns=Join-Path (Split-Path $compiler) 'netstandard.dll'
     if(Test-Path $ns){$refs+="/r:$ns"}
     $deps=@('NAudio.Core.dll','NAudio.Midi.dll')|ForEach-Object {Join-Path $NAudioDir $_}

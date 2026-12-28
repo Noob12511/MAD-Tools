@@ -1,14 +1,36 @@
--- MSST WebUI resource discovery. No installs or model downloads.
+-- Locate resources only when the user invokes MSST.
 local r,base=...
 local M={}
 local function clean(s) return (s or ''):gsub('^%s*"?',''):gsub('"?%s*$',''):gsub('\\','/'):gsub('/+$','') end
 local function file(p) return p and p~='' and r.file_exists(p) end
+local home=clean(os.getenv('LOCALAPPDATA'))..'/MADTools/'
+local function shared(name)
+ local f=io.open(home..name,'rb')
+ if not f then return '' end
+ local value=clean(f:read('*l')); f:close()
+ return value
+end
+local function remember(v)
+ r.SetExtState('MAD_Resources','MSST',v.root,true)
+ if r.RecursiveCreateDirectory and home:match('^%a:/') then
+  r.RecursiveCreateDirectory(home,0)
+  if shared('msst-root.txt')~=v.root then
+   local f=io.open(home..'msst-root.txt','wb')
+   if f then f:write(v.root);f:close() end
+  end
+ end
+ return v
+end
 local function one(d,names)
  for _,name in ipairs(names) do if file(d..'/'..name) then return d..'/'..name end end
 end
 local function ff(root)
  local paths={root..'/ffmpeg/bin',root..'/ffmpeg',root..'/bin',root..'/workenv',root,
    clean(os.getenv('ProgramFiles'))..'/FFmpeg',clean(os.getenv('ProgramFiles'))..'/FFmpeg/bin'}
+ for _,name in ipairs({'QuickRoto/ffmpeg.exe.txt','ffmpeg-path.txt'}) do
+  local dir=shared(name):match('^(%a:/.+)/[^/]+$')
+  if dir then table.insert(paths,1,dir) end
+ end
  local override=clean(os.getenv('MAD_FFMPEG')):match('^(.+)/[^/]+$')
  if override then table.insert(paths,1,override) end
  for dir in (os.getenv('PATH') or ''):gmatch('[^;]+') do
@@ -49,27 +71,28 @@ function M.inspect(dir,restore)
  local missing={}
  if not py then missing[#missing+1]='MSST 配套 Python（如 workenv/python.exe）' end
  local tools=ff(dir)
- if not tools then missing[#missing+1]='同一目录下的 ffmpeg.exe 和 ffprobe.exe' end
  local list,excluded={},{}
  if not restore then
   list,excluded=models(dir)
   if #list==0 then missing[#missing+1]='没有可用模型。检查 models.tsv、inference/msst_infer.py、pretrain 下的权重及 configs 下对应的 YAML。' end
  end
  if #missing>0 then return nil,table.concat(missing,'\n') end
+ if not tools then return nil,'需要同一目录下的 ffmpeg.exe 和 ffprobe.exe',dir end
  return {root=dir,py=py,ff=tools,models=list,excluded=excluded}
 end
 function M.detect(restore)
- local seen,detail={},nil
+ local seen,detail,candidate={},nil,nil
  local function test(d)
   d=clean(d)
   if d=='' or seen[d:lower()] then return end
   seen[d:lower()]=true
   if not (file(d..'/inference/msst_infer.py') or file(d..'/webUI.py') or file(d..'/workenv/python.exe')) then return end
-  local ok,msg=M.inspect(d,restore)
+  local ok,msg,partial=M.inspect(d,restore)
+  candidate=candidate or partial
   if ok then return ok end
   detail=detail or (d..'\n'..msg)
  end
- for _,d in ipairs({os.getenv('MAD_MSST_ROOT') or '',r.GetExtState('MAD_Resources','MSST'),base..'msst',base..'../msst'}) do
+ for _,d in ipairs({os.getenv('MAD_MSST_ROOT') or '',shared('msst-root.txt'),r.GetExtState('MAD_Resources','MSST'),base..'msst',base..'../msst'}) do
   local v=test(d);if v then return v end
  end
  local dirs={os.getenv('ProgramFiles') or '',os.getenv('USERPROFILE') or '',os.getenv('LOCALAPPDATA') or ''}
@@ -79,23 +102,32 @@ function M.detect(restore)
    local v=test(d..n);if v then return v end
   end
  end
- return nil,detail or '未找到 MSST WebUI。需要配套 Python、FFmpeg 和 FFprobe。'
+ return nil,detail or '未找到 MSST WebUI。请先准备能独立运行的 MSST WebUI、配套 Python 和对应模型。仅有模型权重无法使用。',candidate
 end
 function M.choose(restore,manual)
  for _,f in ipairs({'worker.py','models.tsv','MSST-Start.exe'}) do
   if not file(base..f) then r.MB('缺少 '..f..'，请完整复制 MSST_Local 目录。','快速 MSST',0);return end
  end
- local v,msg
- if not manual then v,msg=M.detect(restore) end
+ local v,msg,candidate
+ if not manual then v,msg,candidate=M.detect(restore) end
  while not v do
+  if candidate then
+   local helper=base..'MAD-Media.exe'
+   if not file(helper) then r.MB('缺少 MAD-Media.exe。请完整安装 MSST_Local 或自行配置 FFmpeg 和 FFprobe。','快速 MSST',0);return end
+   local result=r.ExecProcess('"'..helper..'" --pair',0)
+   v,msg=M.inspect(candidate,restore)
+   if v then break end
+   if not result or result:match('^%-') then r.MB('未能启动 FFmpeg 设置。请检查 MAD-Media.exe 或手动配置 MAD_FFMPEG。','快速 MSST',0) end
+   return
+  end
   if msg and r.MB(msg..'\n\n要手动选择安装目录里的 webUI.py 或 webui.exe 吗？','快速 MSST · 资源不完整',4)~=6 then return end
   local yes,path=r.GetUserFileNameForRead('','选择 MSST 安装目录中的 webUI.py 或 webui.exe','')
   if not yes then return end
   local d=clean(path):match('^(.+)/[^/]+$')
-  v,msg=M.inspect(d,restore)
-  if v then r.SetExtState('MAD_Resources','MSST',v.root,true) end
+  v,msg,candidate=M.inspect(d,restore)
+  if candidate then r.SetExtState('MAD_Resources','MSST',candidate,true) end
  end
- return v
+ return remember(v)
 end
 function M.start(v,dir,assets)
  local function quote(s) assert(not s:find('["\r\n]'));return '"'..s..'"' end

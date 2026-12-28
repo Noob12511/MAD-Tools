@@ -1,4 +1,4 @@
-"""Build both Windows downloads from the repository. Run with --help for options."""
+﻿"""Build both Windows downloads from the repository. Run with --help for options."""
 import argparse
 from hashlib import sha256
 import os
@@ -48,7 +48,12 @@ def main():
     p.add_argument('--vegas',default=r'C:\Program Files\VEGAS\VEGAS Pro 22.0')
     p.add_argument('--out',type=Path,default=ROOT.parent/'GitHub-Release')
     args=p.parse_args()
-    version=re.search(r'\bv\d+\.\d+\.\d+(?:-[a-z0-9.]+)?\b',(ROOT/'README.md').read_text('utf-8')).group()
+    version=(ROOT/'VERSION').read_text('utf-8-sig').strip()
+    if not re.fullmatch(r'v\d+\.\d+\.\d+(?:-[a-z0-9.]+)?',version):
+        raise ValueError('Invalid release version in VERSION')
+    if version not in (ROOT/'README.md').read_text('utf-8'):
+        raise ValueError('The download section in README.md must include the release version')
+    extra=[ROOT/'Installer/Resources.cs',ROOT/'Installer/Download.cs',ROOT/'Installer/MediaTools.cs',ROOT/'VEGAS/Source/OtmHelperTimeline/DeskArchive.cs']
     with TemporaryDirectory(prefix='MAD-build-') as temp:
         tmp=Path(temp)
         built=args.built or build(tmp,args)
@@ -74,7 +79,7 @@ def main():
         exe=tmp/('MAD-Tools-Setup-'+version+'.exe')
         run([CSC,'/nologo','/target:winexe','/platform:x64','/codepage:65001','/optimize+',
              '/r:System.IO.Compression.dll','/resource:'+str(payload)+',payload.zip',
-             '/out:'+str(exe),ROOT/'Installer/Setup.cs'],check=True)
+             '/main:MadSetup.Window','/out:'+str(exe),ROOT/'Installer/Setup.cs',*extra],check=True)
         bundle=tmp/('MAD-Tools-'+version+'-win-x64.zip')
         with ZipFile(bundle,'w',ZIP_DEFLATED,compresslevel=9) as z:
             for name,data in files.items():
@@ -94,7 +99,7 @@ def main():
         run([CSC,'/nologo','/target:winexe','/platform:x64','/codepage:65001','/optimize+',
              '/r:System.IO.Compression.dll','/resource:'+str(track)+',payload.zip',
              '/main:MadSetup.MotionWindow','/out:'+str(motion),ROOT/'Installer/Setup.cs',
-             ROOT/'Installer/MotionSetup.cs'],check=True)
+             ROOT/'Installer/MotionSetup.cs',*extra],check=True)
         checks=[]
         for f in (bundle,exe,motion):
             shutil.copyfile(f,args.out/f.name)

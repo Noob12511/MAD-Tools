@@ -40,8 +40,9 @@ namespace OtmTimeline {
 
         // At 0% the copy plays in the source event's own time. At 100% it
         // traverses exactly one source event, regardless of the MIDI interval.
-        static bool FitSample(VideoEvent source, VideoEvent item, Timecode duration, int stretch) {
+        internal static bool FitSample(VideoEvent source, VideoEvent item, Timecode duration, int stretch,double? overrideFactor=null) {
             double factor = 1 + (source.Length.Nanos / (double)duration.Nanos - 1) * (stretch / 100.0);
+            if(overrideFactor.HasValue)factor=overrideFactor.Value;
             double requested = source.PlaybackRate * factor;
             if (Math.Abs(requested - item.PlaybackRate) > 1e-9)
                 item.AdjustPlaybackRate(requested, true); // VEGAS rescales take offsets to keep the same in-frame.

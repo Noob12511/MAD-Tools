@@ -46,8 +46,8 @@ namespace OtmTimeline {
                 reference.Track.Name="REAPER · "+score.Bpm.ToString("0.##")+" BPM";
                 if(render)count=Timeline.Generate(p,new TrackEvent[]{reference},template,Flip,-1,Stretch,out limited);
             });
-            return (render?"已生成参考轨和 "+count+" 个连续视频块。":"已粘贴参考轨。选中视频后点「生成连续视频块」。")+
-                (limited>0?limited+" 块达到速度上限。":"Ctrl+Z 可整体撤销。");
+            return (render?"已生成参考轨和 "+count+" 个连续视频块。":"已粘贴参考轨。")+
+                (limited>0?limited+" 块达到速度上限。":"");
         }
 
         sealed class Source {
@@ -56,14 +56,15 @@ namespace OtmTimeline {
             public bool Linked, Proxy;
             public bool Video,Audio;
         }
-        static Source Open(Project p,string path,bool includeAudio) {
+        readonly ReaperAudio decoder=new ReaperAudio();
+        Source Open(Project p,string path,bool includeAudio) {
             if(path.Length<3 || !Char.IsLetter(path[0]) || path[1]!=':' ||
                (path[2]!='\\' && path[2]!='/') || path.IndexOf('"')>=0)
                 throw new IOException("需要本地绝对路径，请复制原工程文件或重新链接媒体。");
             if(!System.IO.File.Exists(path))throw new IOException("找不到素材，请检查原路径。");
             if(ReaperAudio.RawAAC(path)){
                 if(!includeAudio)return null;
-                path=ReaperAudio.Decode(path);
+                path=decoder.Decode(path);
             }
             var media=p.MediaPool.Find(path)??Media.CreateInstance(p,path);
             if(media==null || media.IsOffline())throw new IOException("素材离线。");
@@ -83,7 +84,7 @@ namespace OtmTimeline {
             var request=new FileInfo(Path.Combine(dir.FullName,"request"));
             return request.Exists && request.Length<32768 ? dir.FullName:null;
         }
-        static Source Resolve(Project p,ReaperClip row,bool audio) {
+        Source Resolve(Project p,ReaperClip row,bool audio) {
             var path=row.Path;
             var name=Path.GetFileName(path).ToLowerInvariant();
             if(name!="result.mov" && name!="result.wav")return Open(p,path,audio);
@@ -246,7 +247,7 @@ namespace OtmTimeline {
             if(files.Values.Any(x=>x!=null && x.Proxy))result+=" · 原片离线或不可读，使用 MSST 可用流";
             if(failed>0)return result+"。已跳过部分素材。"+warning;
             return result+(skipped>0?" · 跳过 "+skipped+" 个空块或未选流":"")+
-                (Fill && vc>0?"。画面已铺满。":"。保留原长度。")+"Ctrl+Z 撤销。";
+                (Fill && vc>0?"。画面已铺满。":"。保留原长度。");
         }
 
         void Setup(Project p,TrackEvent ev,ReaperClip row,Timecode length,double sourceBase) {

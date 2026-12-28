@@ -9,7 +9,7 @@ local groups={
   ["MSST_Local"]="AddMediaItemToTrack AddTakeToMediaItem CountSelectedMediaItems CountTakeEnvelopes defer DeleteTrack DeleteTrackMediaItem EnumProjects ExecProcess file_exists genGuid GetActiveTake GetCursorPositionEx GetExtState GetItemStateChunk GetMediaItemInfo_Value GetMediaItemTake_Source GetMediaItemTakeInfo_Value GetMediaItemTrack GetMediaSourceFileName GetMediaSourceLength GetMediaSourceNumChannels GetMediaSourceParent GetMediaSourceType GetMediaTrackInfo_Value GetMousePosition GetProjectPathEx GetResourcePath GetSelectedMediaItem GetSetMediaItemTakeInfo_String GetSetMediaTrackInfo_String GetTakeNumStretchMarkers GetTakeStretchMarker GetTakeStretchMarkerSlope GetTrack GetUserFileNameForRead InsertTrackInProject IsMediaItemSelected Main_OnCommandEx MB PCM_Source_CreateFromFile PCM_Source_Destroy RecursiveCreateDirectory SetActiveTake SetExtState SetMediaItemInfo_Value SetMediaItemTake_Source SetMediaItemTakeInfo_Value TakeFX_GetCount TakeIsMIDI time_precise TrackList_AdjustWindows Undo_BeginBlock2 Undo_EndBlock2 UpdateArrange UpdateItemInProject ValidatePtr ValidatePtr2",
   ["RapGrid"]="AddMediaItemToTrack atexit AudioAccessorUpdate ColorToNative CountMediaItems CountSelectedMediaItems CountTakeEnvelopes CountTakes CountTempoTimeSigMarkers CountTrackMediaItems CountTracks CreateTakeAudioAccessor CreateTrackSend defer DeleteTrack DestroyAudioAccessor EnumProjects ExecProcess file_exists genGuid GetActiveTake GetAudioAccessorSamples GetAudioAccessorStartTime GetCursorPosition GetExtState GetItemStateChunk GetMediaItem GetMediaItemInfo_Value GetMediaItemTake_Source GetMediaItemTakeInfo_Value GetMediaItemTrack GetMediaSourceNumChannels GetMediaTrackInfo_Value GetPlayPosition GetPlayPositionEx GetPlayState GetPlayStateEx GetResourcePath GetSelectedMediaItem GetSet_ArrangeView2 GetSet_LoopTimeRange2 GetSetMediaItemInfo_String GetSetMediaItemTakeInfo_String GetSetMediaTrackInfo_String GetSetRepeatEx GetTakeNumStretchMarkers GetTempoTimeSigMarker GetTrack GetTrackGUID GetTrackMediaItem GetUserInputs InsertTrackAtIndex Master_GetTempo new_array OnPlayButtonEx OnStopButtonEx PreventUIRefresh SelectAllMediaItems SetEditCurPos2 SetExtState SetItemStateChunk SetMediaItemInfo_Value SetMediaItemSelected SetMediaItemTakeInfo_Value SetMediaTrackInfo_Value SetTakeMarker SetTakeStretchMarker ShowConsoleMsg TakeIsMIDI time_precise TimeMap_GetMeasureInfo TimeMap2_QNToTime TimeMap2_timeToBeats TimeMap2_timeToQN TrackList_AdjustWindows Undo_BeginBlock2 Undo_DoUndo2 Undo_EndBlock2 UpdateArrange ValidatePtr2",
   ["msstclock"]="CountSelectedMediaItems GetSelectedMediaItem GetActiveTake GetMediaItemTake_Source GetMediaSourceFileName GetMediaItemInfo_Value GetMediaItemTakeInfo_Value GetTakeNumStretchMarkers GetTakeStretchMarker GetTakeStretchMarkerSlope GetSetMediaItemTakeInfo_String GetTakeName",
-  ["reaper_madfades"]="EnumProjects GetProjectStateChangeCount Undo_CanRedo2 CountSelectedMediaItems GetSelectedMediaItem GetItemFromPoint IsMediaItemSelected GetActiveTake GetMediaItemTrack GetMediaTrackInfo_Value TakeIsMIDI ValidatePtr2 SetMediaItemSelected GetMediaItemInfo_Value SetMediaItemInfo_Value Undo_BeginBlock2 Undo_EndBlock2 UpdateArrange PreventUIRefresh",
+  ["reaper_madfades"]="EnumProjects CountSelectedMediaItems GetSelectedMediaItem GetItemFromPoint IsMediaItemSelected GetActiveTake GetMediaItemTrack GetMediaTrackInfo_Value TakeIsMIDI ValidatePtr2 SetMediaItemSelected GetMediaItemInfo_Value SetMediaItemInfo_Value Undo_BeginBlock2 Undo_EndBlock2 UpdateArrange PreventUIRefresh",
 }
 local r=reaper
 local notes={r.GetAppVersion().." / "..r.GetOS().." / ".._VERSION}
@@ -31,7 +31,11 @@ end
 notes[#notes+1]="共检查 "..count.." 个接口。未验证媒体、原生扩展加载或模型。"
 if not (string.pack and string.unpack) then notes[#notes+1]="缺少 string.pack / unpack。" end
 if r.GetOS()~='Win64' then notes[#notes+1]="本包的原生 DLL 只适配 Windows x64。" end
-if r.NamedCommandLookup('_MAD_ALTERNATE_ITEMS')==0 then notes[#notes+1]="隔选动作未注册。如未安装淡化扩展可忽略。" end
+if r.NamedCommandLookup('_MAD_ALTERNATE_ITEMS')==0 or r.NamedCommandLookup('_MAD_COPY_FADES')==0 then
+ notes[#notes+1]="隔选或淡化复制动作未注册。如未安装 reaper_madfades.dll 可忽略。"
+elseif r.NamedCommandLookup('_MAD_LINK_FADES')~=0 then
+ notes[#notes+1]="检测到旧版淡化联动动作。请检查 UserPlugins 是否还加载了旧版扩展。"
+end
 local msg=table.concat(notes,"\n")
 if ...=="audit" then return msg end
 r.MB(msg,"MAD Tools · 接口检查",0)

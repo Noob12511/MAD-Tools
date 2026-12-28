@@ -130,7 +130,7 @@ namespace OtmTimeline {
                 if(format=="REAPERMedia")return Parse(bytes);
                 return new ReaperCopy{Smf=Score.Decode(bytes,bpm,-1)};
             }
-            throw new InvalidOperationException("未读到 REAPER 物件。请在编曲窗口选中物件后按 Ctrl+C。");
+            throw new InvalidOperationException("剪贴板中没有可用的 REAPER 物件。");
         }
         public static ReaperCopy Parse(byte[] bytes) {
             var copy=new ReaperCopy();

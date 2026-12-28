@@ -1,4 +1,7 @@
-README.md
+﻿README.md
+VEGAS/NAudio/NAudio.Core.dll
+VEGAS/NAudio/NAudio.Midi.dll
+VEGAS/NAudio/LICENSE.txt
 docs/guide.md
 REAPER/Scripts/MAD/给选中鼓点装入采样.lua
 REAPER/Scripts/MAD/Detect BPM of selected item.lua
@@ -53,3 +56,17 @@ VEGAS/Source/QuickReplace/Selection.cs
 VEGAS/Source/QuickRoto/Brush.jsx
 VEGAS/Source/QuickRoto/Quick Roto.cs
 VEGAS/Source/QuickRoto/QuickRotoCommand.cs
+
+docs/season.md
+VEGAS/Source/OtmHelperTimeline/DeskPackage.cs
+VEGAS/Source/OtmHelperTimeline/DeskHost.cs
+VEGAS/Source/OtmHelperTimeline/SeasonLink.cs
+VEGAS/Source/OtmHelperTimeline/NativeFx.cs
+docs/season-licenses/Eiki-LICENSE.txt
+docs/season-licenses/mediabunny/LICENSE
+docs/season-licenses/mediabunny/NOTICE.md
+docs/season-licenses/mediabunny/provenance.json
+docs/season-licenses/paper/LICENSE.txt
+VEGAS/Source/OtmHelperTimeline/DeskArchive.cs
+VEGAS/Source/OtmHelperTimeline/Glue.cs
+VEGAS/Source/OtmHelperTimeline/PasteWindow.cs

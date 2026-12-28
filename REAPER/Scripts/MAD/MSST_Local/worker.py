@@ -1,5 +1,6 @@
 import os
 import sys
+import subprocess
 import traceback
 from pathlib import Path
 
@@ -12,7 +13,6 @@ sys.path.insert(0, str(root))
 os.environ["PATH"] = str(ffdir) + os.pathsep + os.environ["PATH"]
 
 def run():
-    import subprocess
     import numpy as np
     import soundfile as sf
     source, start, duration, group, model, config, kind, stem = (job / "request").read_text("utf8").splitlines()
@@ -47,7 +47,6 @@ def run():
     preview(job,source,start,duration)
 
 def preview(folder,source,start,duration):
-    import subprocess
     import uuid
     # One video take with lossless stem audio. Never mux the source soundtrack.
     probe = str(ffdir / "ffprobe.exe")
@@ -100,6 +99,12 @@ try:
     else:
         run()
     message = "OK"
+except ImportError as error:
+    message = "MSST 配套 Python 无法加载模块 " + str(error.name or error) + "。请检查所选 WebUI 的环境和模型依赖。\n" + str(error)
+    traceback.print_exc()
+except subprocess.CalledProcessError as error:
+    message = "FFmpeg 或 FFprobe 处理素材失败。请检查输入文件、音视频流和 libx264 编码支持。\n" + str(error)
+    traceback.print_exc()
 except BaseException:
     message = traceback.format_exc()
     print(message)

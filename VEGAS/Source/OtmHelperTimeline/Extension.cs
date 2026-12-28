@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.IO;
 using System.Reflection;
@@ -13,6 +13,7 @@ namespace OtmTimeline {
         TimelineDrop drop;
         readonly Timer init = new Timer { Interval = 650 };
         readonly CustomCommand command = new CustomCommand(CommandCategory.Tools,"OtmHelperTimeline");
+        readonly CustomCommand desk=new CustomCommand(CommandCategory.Tools,"EikiSend");
         readonly CustomCommand paste = new CustomCommand(CommandCategory.Tools,"OtmReaperPaste");
         Shortcut shortcut;
         string issue;
@@ -20,21 +21,24 @@ namespace OtmTimeline {
 
         public void InitializeModule(Vegas vegas) {
             host = vegas;
-            command.DisplayName = "Otomad Helper · MIDI 时间轴";
+            command.DisplayName = "音 MAD · 快速对轨";
+            desk.DisplayName="发送至动效编辑器";
+            desk.CanAddToKeybindings=desk.CanAddToMenu=desk.CanAddToToolbar=true;
+            desk.Invoked+=delegate{SendDesk();};
             command.CanAddToKeybindings = command.CanAddToMenu = command.CanAddToToolbar = true;
             command.Invoked += delegate { Open(null); };
-            paste.DisplayName="Otomad Helper · 粘贴 REAPER 物件";
+            paste.DisplayName="音 MAD · 粘贴 REAPER 物件";
             paste.CanAddToKeybindings=paste.CanAddToMenu=paste.CanAddToToolbar=true;
-            paste.Invoked+=delegate { Paste(); };
+            paste.Invoked+=delegate { Paste(true); };
             init.Tick += Start;
             init.Start();
         }
-        public ICollection GetCustomCommands() { return new[] { command,paste }; }
+        public ICollection GetCustomCommands() { return new[] { command,paste,desk }; }
         bool audioReady;
         void Audio(){
             if(audioReady)return;
             string docs=Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-            foreach(var path in new[]{Environment.GetEnvironmentVariable("MAD_NAUDIO"),Path.Combine(host.InstallationDirectory,"Script Menu","DLL"),
+            foreach(var path in new[]{Path.Combine(docs,"OtmHelper","NAudio-2.4.0"),Environment.GetEnvironmentVariable("MAD_NAUDIO"),Path.Combine(host.InstallationDirectory,"Script Menu","DLL"),
               Path.Combine(docs,"Vegas Script Menu","DLL"),Path.Combine(docs,"OtmHelper","DLL"),
               Path.GetDirectoryName(typeof(Extension).Assembly.Location)}){
                 if(String.IsNullOrEmpty(path))continue;
@@ -44,18 +48,20 @@ namespace OtmTimeline {
             }
             throw new FileNotFoundException("未找到 NAudio.Core.dll 和 NAudio.Midi.dll。可将两者放到文档下的 OtmHelper\\DLL，或设置 MAD_NAUDIO 目录。");
         }
-        void Paste(){
+        void SendDesk(){if(!DeskArchive.Available)return;Open(null);if(panel!=null&&!panel.IsDisposed)panel.ConnectDesk();}
+        void Paste(bool options){
             try {
-                if(panel==null || panel.IsDisposed)panel=new HelperWindow(host);
-                if(!panel.Visible)panel.Show(host.MainWindow);
-                panel.PasteClipboard();
-            }catch(Exception ex){MessageBox.Show(host.MainWindow,ex.Message,"Otomad Helper");}
+                if(!audioReady)Audio();
+                using(var dialog=new PasteWindow(host)){
+                    if(options)dialog.ShowDialog(host.MainWindow);else dialog.PasteClipboard();
+                }
+            }catch(Exception ex){MessageBox.Show(host.MainWindow,ex.Message,"粘贴 REAPER 物件");}
         }
 
         void Start(object sender,EventArgs args) {
             try {
                 if (host.MainWindow.Handle == IntPtr.Zero || host.TimelineWindow.Handle == IntPtr.Zero) return;
-                if (shortcut == null) shortcut = new Shortcut(host.MainWindow.Handle,delegate { Open(null); },Paste);
+                if (shortcut == null) shortcut = new Shortcut(host.MainWindow.Handle,delegate { Open(null); },delegate{Paste(false);},SendDesk);
                 Audio();
                 if (drop == null) drop = new TimelineDrop(host,Open);
                 issue = null;
@@ -84,14 +90,17 @@ namespace OtmTimeline {
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr window,int id);
         [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
         readonly IntPtr frame;
-        readonly Action open,paste;
+        readonly Action open,paste,send;
         readonly Timer focus = new Timer { Interval = 180 };
-        bool bound,pasteBound;
-        public Shortcut(IntPtr owner,Action action,Action pasteAction) {
+        bool bound,pasteBound,deskBound;
+        public Shortcut(IntPtr owner,Action action,Action pasteAction,Action sendAction) {
+            send=DeskArchive.Available?sendAction:null;
             frame = owner; open = action; paste=pasteAction;
             CreateHandle(new CreateParams { Parent = new IntPtr(-3) });
             focus.Tick += delegate {
                 bool active = GetForegroundWindow() == frame;
+                if(active&&send!=null&&!deskBound)deskBound=RegisterHotKey(Handle,3,0x4007,(uint)Keys.M);
+                if(!active&&deskBound){UnregisterHotKey(Handle,3);deskBound=false;}
                 if (active && !bound) bound = RegisterHotKey(Handle,1,0x4003,(uint)Keys.M);
                 if (!active && bound) { UnregisterHotKey(Handle,1); bound = false; }
                 if (active && !pasteBound) pasteBound=RegisterHotKey(Handle,2,0x4007,(uint)Keys.V);
@@ -101,7 +110,7 @@ namespace OtmTimeline {
         }
         protected override void WndProc(ref Message message) {
             if (message.Msg == 0x0312 && GetForegroundWindow() == frame) {
-                if(message.WParam.ToInt32()==2)paste();else open();
+                if(message.WParam.ToInt32()==3)send();else if(message.WParam.ToInt32()==2)paste();else open();
             }
             else base.WndProc(ref message);
         }

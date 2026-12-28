@@ -74,17 +74,25 @@ namespace QuickRoto {
                 }
                 return Choose("AfterFX.exe",c.ToArray(),prompt);
             }
-            internal static string FF(bool prompt){
-                var c=new System.Collections.Generic.List<string>();
-                c.Add(Saved("ffmpeg.exe"));c.Add(Environment.GetEnvironmentVariable("MAD_FFMPEG"));
-                string pf=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-                c.Add(Path.Combine(pf,"FFmpeg","ffmpeg.exe"));c.Add(Path.Combine(pf,"FFmpeg","bin","ffmpeg.exe"));
-                foreach(string part in (Environment.GetEnvironmentVariable("PATH")??"").Split(';')){
-                    string folder=part.Trim().Trim('"');
-                    if(folder.Length<3 || folder[1]!=':')continue;
-                    try{c.Add(Path.Combine(folder,"ffmpeg.exe"));}catch(ArgumentException){}
-                }
-                return Choose("ffmpeg.exe",c.ToArray(),prompt);
+            internal static string GetFFmpeg(){
+                string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MADTools");
+                string record=Path.Combine(dir,"ffmpeg-path.txt");
+                string tool=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"OtmHelper","Tools","MAD-Media.exe");
+                try{
+                    string choice=Environment.GetEnvironmentVariable("MAD_FFMPEG");
+                    if(File.Exists(choice) && String.Equals(Path.GetFileName(choice),"ffmpeg.exe",StringComparison.OrdinalIgnoreCase))return choice;
+                    if(File.Exists(record)){
+                        string path=File.ReadAllText(record).Trim();
+                        if(File.Exists(path) && String.Equals(Path.GetFileName(path),"ffmpeg.exe",StringComparison.OrdinalIgnoreCase))return path;
+                    }
+                    if(!File.Exists(tool))throw new FileNotFoundException("请重新安装 VEGAS 组件，缺少 "+tool);
+                    using(var p=Process.Start(new ProcessStartInfo(tool,"--single"){UseShellExecute=false})){
+                        p.WaitForExit();
+                        if(p.ExitCode!=0)return null;
+                    }
+                    string found=File.ReadAllText(record).Trim();
+                    return File.Exists(found) && String.Equals(Path.GetFileName(found),"ffmpeg.exe",StringComparison.OrdinalIgnoreCase)?found:null;
+                }catch(Exception ex){System.Windows.Forms.MessageBox.Show(ex.Message,"MAD Tools · FFmpeg");return null;}
             }
             internal static string Brush(bool prompt){
                 return Choose("Brush.jsx",new string[]{Path.Combine(Docs,"OtmHelper","QuickRoto","Brush.jsx"),Path.Combine(Docs,"Vegas Script Menu","Brush.jsx"),Saved("Brush.jsx")},prompt);
@@ -113,7 +121,8 @@ namespace QuickRoto {
             project = p; target = source; take = source.ActiveTake;
             Template=Resources.Brush(true);
             Adobe=Path.ChangeExtension(Resources.AfterFX(true),null);
-            FFmpeg=Resources.FF(true);
+            FFmpeg=Resources.GetFFmpeg();
+            if(FFmpeg==null)throw new OperationCanceledException();
             if (take.Media.IsGenerated() || take.Media.IsSubclip() || take.Media.IsImageSequence() ||
                 !File.Exists(take.MediaPath) || String.Equals(Path.GetExtension(take.MediaPath),".veg",StringComparison.OrdinalIgnoreCase))
                 throw new Exception("请使用单个实体视频或图片文件。嵌套工程、子剪辑和序列请先渲染成视频。");

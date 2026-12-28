@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,9 +9,41 @@ using ScriptPortal.Vegas;
 namespace OtmTimeline {
     internal sealed class HelperWindow : Form {
         readonly Vegas host;
+        SeasonLink season;
+        bool waiting;
+        void EndDesk(){waiting=false;if(season!=null)season.Dispose();season=null;}
+        void ChooseDeskFile(){
+            waiting=false;CaptureSelection();
+            if(clips.Count==0){Status("请先选择 MIDI 参考块。");return;}
+            using(var pick=new OpenFileDialog{Title="打开文件",Filter="视频或图片|*.mp4;*.mkv;*.mov;*.m4v;*.avi;*.webm;*.wmv;*.mpg;*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.tif;*.tiff|全部文件|*.*"}){
+                if(pick.ShowDialog(this)!=DialogResult.OK)return;
+                Run(delegate{
+                    EndDesk();
+                    if(!DeskArchive.Available){
+                        sampleFile=pick.FileName;
+                        sample.Text=Path.GetFileName(sampleFile);
+                        return;
+                    }
+                    season=new SeasonLink(host,this,clips,null,Part,effect.SelectedIndex,stretch.Value,pick.FileName);
+                    season.Launch();
+                });
+            }
+        }
+        public void ConnectDesk(){
+            if(!DeskArchive.Available)return;
+            waiting=false;CaptureSelection();
+            if(clips.Count==0){Status("请先选择 MIDI 参考块。");return;}
+            if(source==null){waiting=true;Status("");sample.Text="请选择视频事件";return;}
+            Run(delegate{
+                EndDesk();
+                season=new SeasonLink(host,this,clips,source,Part,effect.SelectedIndex,stretch.Value);
+                season.Launch();
+            });
+        }
         readonly Label reference, sample, status;
-        readonly ComboBox effect, part, mode;
-        readonly CheckBox absolute, fill, rate, audio;
+        readonly Button openFile;
+        string sampleFile;
+        readonly ComboBox effect, part;
         readonly TrackBar stretch;
         readonly List<int> trackIds = new List<int>();
         readonly Timer refresh = new Timer { Interval = 220 };
@@ -24,10 +56,10 @@ namespace OtmTimeline {
 
         public HelperWindow(Vegas vegas) {
             host = vegas;
-            Text = "Otomad Helper   /   MIDI 与 REAPER 对轨";
+            Text = "快速对轨";
             Font = new Font("Microsoft YaHei UI",9);
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(Px(422),Px(616));
+            ClientSize = new Size(Px(422),Px(405));
             FormBorderStyle = FormBorderStyle.FixedToolWindow;
             StartPosition = FormStartPosition.Manual;
             var screen = Screen.FromHandle(host.MainWindow.Handle).WorkingArea;
@@ -60,35 +92,17 @@ namespace OtmTimeline {
             amount.Text = "对轨拉伸  0%";
             stretch.ValueChanged += delegate { amount.Text = "对轨拉伸  " + stretch.Value + "%"; };
             Place(stretch,10,266,402,32);
-            var generate = ButtonAt("生成连续视频块",18,308,386,Generate);
+            var generate = ButtonAt("快速铺满",274,308,130,Generate);
             generate.BackColor = Color.FromArgb(70,202,181);
             generate.ForeColor = Color.FromArgb(14,36,34);
-            var title = AddLabel(18,357,386,24);
-            title.Text = "REAPER 剪贴板     ·     Ctrl + Alt + Shift + V";
-            title.ForeColor = Color.FromArgb(95,224,195);
-            mode = ListAt(18,389,234);
-            mode.Items.AddRange(new[]{"自动 · 有视频选区就对轨","仅粘贴参考轨","原工程 · 音视频分轨"});
-            absolute = CheckAt(261,388,143,"原工程位置",false);
-            fill = CheckAt(18,425,126,"连续铺满",false);
-            rate = CheckAt(150,425,121,"继承速度",true);
-            audio = CheckAt(286,425,118,"含音频",true);
-            var hint=AddLabel(18,425,386,28);
-            hint.ForeColor=Color.FromArgb(190,201,214);
-            mode.SelectedIndexChanged += delegate {
-                bool original = mode.SelectedIndex==2;
-                fill.Visible=rate.Visible=audio.Visible=original;
-                hint.Visible=!original;
-                hint.Text=mode.SelectedIndex==0?"选一个视频套用节奏，未选视频时仅插入参考轨。":"先粘贴并对齐参考块，再选视频生成。";
-                Status(original?"可复制混合物件或一个 RPP 文件。铺满只改画面，取消含音频可只贴画面。":
-                    "复制 MIDI 或音频物件。默认将第一块左端放在 VEGAS 光标。");
-            };
-            var paste=ButtonAt("粘贴 REAPER 物件",18,461,386,Paste);
-            paste.BackColor=Color.FromArgb(59,100,136);
-            status = AddLabel(18,501,386,57);
-            mode.SelectedIndex=0;
-            RestoreOptions();
+            var desk=ButtonAt("打开四季动效台",18,308,246,ConnectDesk);
+            desk.BackColor=Color.FromArgb(200,238,130);desk.ForeColor=Color.FromArgb(22,38,24);
+            desk.Enabled=DeskArchive.Available;
+            if(!desk.Enabled)desk.BackColor=Color.FromArgb(72,76,82);
+            openFile=ButtonAt("打开文件",18,354,386,ChooseDeskFile);
+            status = AddLabel(18,395,386,50);
+            status.Visible=false;
             status.ForeColor = Color.FromArgb(190,201,214);
-            ButtonAt("原版 Otomad Helper · 选文件与采样位置",18,565,386,Original);
             DragEnter += delegate(object sender,DragEventArgs e) {
                 var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
                 e.Effect = paths != null && paths.Length == 1 && TimelineDrop.IsMidi(paths[0])
@@ -98,80 +112,31 @@ namespace OtmTimeline {
                 Run(delegate { Import(((string[])e.Data.GetData(DataFormats.FileDrop))[0]); });
             };
             refresh.Tick += delegate {
-                if (Visible && dirty && !host.Transport.IsPlaying) Run(CaptureSelection);
+                if(Visible&&(dirty||waiting)&&!host.Transport.IsPlaying)Run(delegate{
+                    CaptureSelection();if(waiting&&source!=null){waiting=false;ConnectDesk();}
+                },false);
             };
             host.TrackEventStateChanged += Changed;
             host.TrackEventTimeChanged += Changed;
             host.TrackEventCountChanged += Changed;
             host.ProjectClosed += ResetSelection;
             FormClosed += delegate {
-                refresh.Dispose();
+                EndDesk();refresh.Dispose();
                 host.TrackEventStateChanged -= Changed;
                 host.TrackEventTimeChanged -= Changed;
                 host.TrackEventCountChanged -= Changed;
                 host.ProjectClosed -= ResetSelection;
             };
             refresh.Start();
-            if(mode.SelectedIndex==0)Status("将 MIDI 拖到时间轴空白处，或拖到这里插入光标位置。");
         }
         void Changed(object sender,EventArgs args) { dirty = true; }
         void ResetSelection(object sender,EventArgs args) {
-            clips.Clear(); scores.Clear(); source = null; dirty = true;
+            EndDesk();sampleFile=null;clips.Clear(); scores.Clear(); source = null; dirty = true;
             notes.Invalidate();
         }
         void Place(Control item,int x,int y,int w,int h) {
             item.SetBounds(Px(x),Px(y),Px(w),Px(h));
             Controls.Add(item);
-        }
-        CheckBox CheckAt(int x,int y,int w,string text,bool value) {
-            var item=new CheckBox { Text=text, Checked=value, ForeColor=ForeColor };
-            Place(item,x,y,w,28);
-            return item;
-        }
-        protected override bool ProcessCmdKey(ref Message msg,Keys keys) {
-            if(keys==(Keys.Control|Keys.Shift|Keys.Alt|Keys.V)){PasteClipboard();return true;}
-            return base.ProcessCmdKey(ref msg,keys);
-        }
-        public void PasteClipboard(){Run(Paste);}
-        static readonly string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OtmHelper","ReaperPaste.txt");
-        void RestoreOptions(){
-            try {
-                int mask;
-                if(!File.Exists(settings)||!int.TryParse(File.ReadAllText(settings),out mask)||mask<0||mask>63||(mask&3)>2)return;
-                absolute.Checked=(mask&4)!=0;fill.Checked=(mask&8)!=0;
-                rate.Checked=(mask&16)!=0;audio.Checked=(mask&32)!=0;
-                mode.SelectedIndex=mask&3;
-            }catch(IOException){}catch(UnauthorizedAccessException){}
-        }
-        void RememberOptions(){
-            try {
-                int mask=mode.SelectedIndex|(absolute.Checked?4:0)|(fill.Checked?8:0)|(rate.Checked?16:0)|(audio.Checked?32:0);
-                Directory.CreateDirectory(Path.GetDirectoryName(settings));
-                File.WriteAllText(settings,mask.ToString());
-            }catch(IOException){}catch(UnauthorizedAccessException){}
-        }
-        void Paste(){
-            PasteFrom(Clipboard.GetDataObject());
-        }
-        internal void PasteFrom(IDataObject data){
-            if(host.Transport.IsPlaying)throw new InvalidOperationException("请暂停播放后粘贴。");
-            var project=host.Project;
-            var cursor=host.Transport.CursorPosition;
-            var copy=ReaperCopy.Read(data,project.Ruler.BeatsPerMinute);
-            if(copy.ProjectFile)mode.SelectedIndex=2;
-            var selected=Timeline.Events(project).OfType<VideoEvent>().Where(v=>v.Selected).Take(2).ToList();
-            if(mode.SelectedIndex==0 && selected.Count>1)
-                throw new InvalidOperationException("自动对轨请只选一个视频模板，或切换为「仅粘贴参考轨」。");
-            var options=new ReaperPaste{
-                Absolute=absolute.Checked, Original=mode.SelectedIndex==2, ReferenceOnly=mode.SelectedIndex==1,
-                Fill=fill.Checked, Rate=rate.Checked, Audio=audio.Checked, Stretch=stretch.Value,
-                Flip=effect.SelectedIndex==2?0:effect.SelectedIndex+1
-            };
-            var message=options.Apply(project,copy,cursor,selected.FirstOrDefault());
-            RememberOptions();
-            host.UpdateUI();
-            CaptureSelection();
-            Status(message);
         }
         Label AddLabel(int x,int y,int w,int h) {
             var item = new Label { TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, UseMnemonic = false };
@@ -190,10 +155,17 @@ namespace OtmTimeline {
             Place(button,x,y,w,36);
             return button;
         }
-        void Run(Action fn) {
-            try { fn(); } catch (Exception e) { Status(e.Message); }
+        void Run(Action fn,bool clear=true) {
+            try { if(clear)Status("");fn(); } catch (Exception e) { Status(e.Message); }
         }
-        public void Status(string text) { status.Text = text; }
+        public void Status(string text) {
+            if(IsDisposed)return;
+            bool show=!String.IsNullOrWhiteSpace(text);
+            status.Text=text;
+
+            status.Visible=show;
+            ClientSize=new Size(Px(422),Px(405+(show?50:0)));
+        }
 
         public void CaptureSelection() {
             dirty = false;
@@ -216,7 +188,6 @@ namespace OtmTimeline {
                     part.Items.Add("MIDI 轨 " + (id+1));
                 }
                 part.SelectedIndex = 0;
-                if (refs.Count > 0) Status("保留当前 MIDI 选区。请在时间轴点选一个视频事件，再生成。");
             }
             clips.Clear();
             clips.AddRange(refs);
@@ -224,7 +195,8 @@ namespace OtmTimeline {
             source = videos.Count == 1 ? videos[0] : null;
             reference.Text = clips.Count == 0 ? "请选中 MIDI 参考块" : clips.Count == 1 ?
                 clips[0].ActiveTake.Name : clips.Count+" 个 MIDI 参考块";
-            sample.Text = source == null || source.ActiveTake == null ? "采样  ·  在时间轴上点选一个视频事件" :
+            if(sampleFile!=null){sample.Text=Path.GetFileName(sampleFile);notes.Invalidate();return;}
+            sample.Text = source == null || source.ActiveTake == null ? (waiting?"请选择视频事件":"未选择视频") :
                 string.Format("采样  ·  {0:0.###}×  ·  {1:0.###} 秒  ·  {2} 个事件特效  ·  {3}",
                     source.PlaybackRate, source.Length.ToMilliseconds()/1000, source.Effects.Count, source.ActiveTake.Name);
             notes.Invalidate();
@@ -285,27 +257,27 @@ namespace OtmTimeline {
             CaptureSelection();
         }
         void Generate() {
+            waiting=false;
             CaptureSelection();
-            int count = 0, limited = 0;
+            int limited = 0;
             var p = host.Project;
             Timeline.Edit(p,"OTM · 连续视频",delegate {
-                count = Timeline.Generate(p,clips,source,effect.SelectedIndex == 2 ? 0 : effect.SelectedIndex+1,
+                var template=source;
+                VideoTrack temp=null;
+                if(sampleFile!=null){
+                    var stream=Media.CreateInstance(p,sampleFile).GetVideoStreamByIndex(0);
+                    if(stream==null)throw new Exception("文件中没有视频。");
+                    temp=new VideoTrack(p,p.Tracks.Count,"取样");p.Tracks.Add(temp);
+                    template=new VideoEvent(p,ProjectTimecode.FromFrames(p,0),stream.Length.Nanos>0?stream.Length:ProjectTimecode.FromFrames(p,1),"取样");
+                    temp.Events.Add(template);template.AddTake(stream,true,Path.GetFileName(sampleFile));
+                }
+                Timeline.Generate(p,clips,template,effect.SelectedIndex == 2 ? 0 : effect.SelectedIndex+1,
                                           Part,stretch.Value,out limited);
+                if(temp!=null)p.Tracks.Remove(temp);
             });
             host.UpdateUI();
-            Status("已生成 "+count+" 个连续视频事件。" + (limited > 0
-                ? "其中 "+limited+" 个达到 VEGAS 速度上限，画面范围有偏差。"
-                : "对轨拉伸 "+stretch.Value+"%。Ctrl+Z 可整体撤销。"));
-        }
-        void Original() {
-            Hide();
-            try {
-                var file=Path.Combine(host.InstallationDirectory,"Script Menu","Otomad Helper.cs");
-                if(!File.Exists(file))file=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),"Vegas Script Menu","Otomad Helper.cs");
-                if(!File.Exists(file))throw new FileNotFoundException("此按钮需要另装原版 Otomad Helper.cs。可继续使用时间轴模板。");
-                host.RunScriptFile(file);
-            } catch(Exception ex){MessageBox.Show(host.MainWindow,ex.Message,"Otomad Helper");}
-            finally { Show(host.MainWindow); }
+            sampleFile=null;dirty=true;
+            if(limited>0)Status(limited+" 个事件达到 VEGAS 速度上限。");
         }
     }
 }
